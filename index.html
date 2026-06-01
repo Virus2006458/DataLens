@@ -1,0 +1,2540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DataLens — Interactive Excel Analytics Dashboard</title>
+    
+    <!-- Google Fonts: Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- SheetJS (xlsx.full.min.js) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --bg-main: #090d16;
+            --bg-card: #131c31;
+            --bg-sidebar: #0b111e;
+            --border-color: #1f2d4d;
+            --accent-primary: #00b4d8;
+            --accent-secondary: #0077b6;
+            --accent-glow: rgba(0, 180, 216, 0.15);
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --success: #10b981;
+            --success-glow: rgba(16, 185, 129, 0.15);
+            --warning: #f59e0b;
+            --danger: #f43f5e;
+            
+            --font-sans: 'Plus Jakarta Sans', sans-serif;
+            --sidebar-width: 280px;
+            --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: var(--font-sans);
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Scrollbar styles */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg-main);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--accent-secondary);
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* UPLOAD SCREEN STYLE */
+        #upload-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex: 1;
+            padding: 2rem;
+            text-align: center;
+            max-width: 800px;
+            margin: 0 auto;
+            min-height: calc(100vh - 60px);
+        }
+
+        .logo-container {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1.5rem;
+        }
+        .logo-icon {
+            color: var(--accent-primary);
+            filter: drop-shadow(0 0 10px var(--accent-primary));
+        }
+        .logo-text {
+            font-size: 2.25rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--text-primary) 30%, var(--accent-primary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.05em;
+        }
+
+        .upload-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 1.5rem;
+            padding: 3rem;
+            width: 100%;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3), 0 0 50px rgba(0, 180, 216, 0.05);
+            transition: var(--transition-smooth);
+            position: relative;
+            overflow: hidden;
+        }
+        .upload-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+        }
+
+        .drop-zone {
+            border: 2px dashed var(--border-color);
+            border-radius: 1rem;
+            padding: 3rem 2rem;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+            background: rgba(255, 255, 255, 0.01);
+            position: relative;
+        }
+        .drop-zone:hover, .drop-zone.dragover {
+            border-color: var(--accent-primary);
+            background: rgba(0, 180, 216, 0.03);
+            box-shadow: inset 0 0 20px rgba(0, 180, 216, 0.05);
+        }
+
+        .drop-icon-wrapper {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: rgba(0, 180, 216, 0.08);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1.5rem;
+            color: var(--accent-primary);
+            transition: var(--transition-smooth);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+        }
+        .drop-zone:hover .drop-icon-wrapper {
+            transform: scale(1.05);
+            background: rgba(0, 180, 216, 0.15);
+            box-shadow: 0 8px 24px rgba(0, 180, 216, 0.2);
+        }
+
+        .drop-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+        .drop-subtitle {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            margin-bottom: 1.5rem;
+        }
+
+        .browse-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-color);
+            padding: 0.6rem 1.5rem;
+            border-radius: 50px;
+            color: var(--text-primary);
+            font-weight: 500;
+            font-size: 0.875rem;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .browse-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: var(--text-secondary);
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .selected-file-badge {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 0.75rem;
+            background: rgba(16, 185, 129, 0.08);
+            border: 1px solid var(--success);
+            padding: 0.875rem 1.25rem;
+            border-radius: 0.75rem;
+            margin-top: 1.5rem;
+            color: var(--text-primary);
+            text-align: left;
+            animation: fadeIn 0.3s ease;
+        }
+        .file-icon {
+            color: var(--success);
+        }
+        .file-info {
+            flex: 1;
+            overflow: hidden;
+        }
+        .file-name {
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .file-size {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .analyze-btn {
+            display: none;
+            width: 100%;
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            border: none;
+            color: white;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 1.5rem;
+            transition: var(--transition-smooth);
+            box-shadow: 0 8px 16px rgba(0, 180, 216, 0.2);
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        .analyze-btn:hover {
+            opacity: 0.95;
+            box-shadow: 0 8px 24px rgba(0, 180, 216, 0.4);
+            transform: translateY(-2px);
+        }
+
+        .sample-data-trigger {
+            margin-top: 2rem;
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+        .sample-link {
+            color: var(--accent-primary);
+            text-decoration: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+            border-bottom: 1px dashed var(--accent-primary);
+            padding-bottom: 1px;
+        }
+        .sample-link:hover {
+            color: var(--text-primary);
+            border-bottom-color: var(--text-primary);
+        }
+
+        /* DASHBOARD VIEW LAYOUT */
+        #dashboard-view {
+            display: none;
+            flex: 1;
+            flex-direction: row;
+            min-height: 100vh;
+        }
+
+        /* SIDEBAR STYLE */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: var(--bg-sidebar);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            padding: 1.5rem;
+            flex-shrink: 0;
+        }
+
+        .sidebar-header {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 2rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .sidebar-header .logo-text {
+            font-size: 1.5rem;
+        }
+
+        .sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .sidebar-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border-color);
+            border-radius: 0.75rem;
+            padding: 1rem;
+        }
+        .sidebar-card-title {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            margin-bottom: 0.75rem;
+        }
+
+        .meta-item {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            margin-bottom: 0.5rem;
+        }
+        .meta-item:last-child {
+            margin-bottom: 0;
+        }
+        .meta-label {
+            color: var(--text-secondary);
+        }
+        .meta-value {
+            font-weight: 600;
+            color: var(--text-primary);
+            max-width: 120px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            text-align: right;
+        }
+
+        /* DATA SETUP FORM */
+        .config-group {
+            margin-bottom: 1rem;
+        }
+        .config-group:last-child {
+            margin-bottom: 0;
+        }
+        .config-label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 0.4rem;
+        }
+        .config-select {
+            width: 100%;
+            background: var(--bg-main);
+            border: 1px solid var(--border-color);
+            border-radius: 0.5rem;
+            padding: 0.5rem 0.75rem;
+            color: var(--text-primary);
+            font-size: 0.85rem;
+            outline: none;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+        }
+        .config-select:focus {
+            border-color: var(--accent-primary);
+        }
+
+        .checklist-container {
+            max-height: 150px;
+            overflow-y: auto;
+            border: 1px solid var(--border-color);
+            border-radius: 0.5rem;
+            background: var(--bg-main);
+            padding: 0.5rem;
+        }
+        .checklist-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.3rem 0.4rem;
+            font-size: 0.8rem;
+            cursor: pointer;
+            color: var(--text-secondary);
+            transition: var(--transition-smooth);
+            border-radius: 0.25rem;
+        }
+        .checklist-item:hover {
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--text-primary);
+        }
+        .checklist-item input {
+            cursor: pointer;
+            accent-color: var(--accent-primary);
+        }
+
+        .apply-btn {
+            width: 100%;
+            background: rgba(0, 180, 216, 0.1);
+            border: 1px solid var(--accent-primary);
+            color: var(--accent-primary);
+            padding: 0.6rem;
+            border-radius: 0.5rem;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.4rem;
+            margin-top: 0.75rem;
+        }
+        .apply-btn:hover {
+            background: var(--accent-primary);
+            color: white;
+            box-shadow: 0 0 15px var(--accent-glow);
+        }
+
+        .sidebar-footer {
+            padding-top: 1rem;
+            border-top: 1px solid var(--border-color);
+        }
+        .reset-btn {
+            width: 100%;
+            background: rgba(244, 63, 94, 0.08);
+            border: 1px solid var(--danger);
+            color: var(--danger);
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        .reset-btn:hover {
+            background: var(--danger);
+            color: white;
+            box-shadow: 0 0 15px rgba(244, 63, 94, 0.2);
+        }
+
+        /* MAIN CONTENT AREA */
+        .main-panel {
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+            height: 100vh;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+        .panel-title-area h1 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            letter-spacing: -0.02em;
+        }
+        .panel-title-area p {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            margin-top: 0.25rem;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .header-reset-btn {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 0.6rem 1.25rem;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .header-reset-btn:hover {
+            border-color: var(--accent-primary);
+            color: var(--accent-primary);
+            background: rgba(0, 180, 216, 0.05);
+        }
+
+        /* KPI CARD STYLES */
+        .kpi-row {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 1.25rem;
+            margin-bottom: 2.5rem;
+        }
+        @media (max-width: 1400px) {
+            .kpi-row {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+        @media (max-width: 768px) {
+            .kpi-row {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        @media (max-width: 480px) {
+            .kpi-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .kpi-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 1rem;
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+            transition: var(--transition-smooth);
+        }
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            border-color: var(--accent-primary);
+            box-shadow: 0 8px 20px rgba(0, 180, 216, 0.05);
+        }
+        .kpi-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.75rem;
+        }
+        .kpi-title {
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-secondary);
+        }
+        .kpi-icon-wrapper {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.03);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--accent-primary);
+        }
+        .kpi-card:hover .kpi-icon-wrapper {
+            background: var(--accent-glow);
+            color: var(--accent-primary);
+        }
+        .kpi-value {
+            font-size: 1.75rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            line-height: 1.2;
+            margin-bottom: 0.25rem;
+        }
+        .kpi-desc {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+        /* Pass Rate Specific Gauge indicator */
+        .kpi-progress-bar {
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 2px;
+            margin-top: 0.5rem;
+            overflow: hidden;
+        }
+        .kpi-progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-primary), var(--success));
+            width: 0%;
+            transition: width 1s ease-out;
+        }
+
+        /* CHART GRID LAYOUT */
+        .chart-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.5rem;
+            margin-bottom: 2.5rem;
+        }
+        @media (max-width: 1024px) {
+            .chart-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .chart-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            transition: var(--transition-smooth);
+        }
+        .chart-card:hover {
+            border-color: rgba(0, 180, 216, 0.3);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+        }
+        .chart-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 1.5rem;
+        }
+        .chart-title-area h3 {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+        .chart-title-area p {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-top: 0.15rem;
+        }
+        .download-btn {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            padding: 0.4rem 0.8rem;
+            border-radius: 0.5rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            transition: var(--transition-smooth);
+        }
+        .download-btn:hover {
+            border-color: var(--accent-primary);
+            color: var(--accent-primary);
+            background: rgba(0, 180, 216, 0.05);
+        }
+
+        .chart-container {
+            position: relative;
+            flex: 1;
+            min-height: 320px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* RAW DATA TABLE */
+        .table-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 1.25rem;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+        }
+        .table-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.25rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        .table-title-area h3 {
+            font-size: 1.125rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+        .table-title-area p {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-top: 0.15rem;
+        }
+        .table-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        .table-search {
+            background: var(--bg-main);
+            border: 1px solid var(--border-color);
+            border-radius: 0.5rem;
+            padding: 0.5rem 0.75rem 0.5rem 2.25rem;
+            color: var(--text-primary);
+            font-size: 0.85rem;
+            outline: none;
+            width: 220px;
+            transition: var(--transition-smooth);
+            position: relative;
+        }
+        .table-search:focus {
+            border-color: var(--accent-primary);
+            width: 280px;
+        }
+        .search-wrapper {
+            position: relative;
+        }
+        .search-icon {
+            position: absolute;
+            left: 0.75rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            pointer-events: none;
+        }
+
+        .export-csv-btn {
+            background: rgba(16, 185, 129, 0.08);
+            border: 1px solid var(--success);
+            color: var(--success);
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            transition: var(--transition-smooth);
+        }
+        .export-csv-btn:hover {
+            background: var(--success);
+            color: white;
+            box-shadow: 0 0 15px var(--success-glow);
+        }
+
+        .table-container {
+            max-height: 480px;
+            overflow: auto;
+            border-radius: 0.75rem;
+            border: 1px solid var(--border-color);
+            background: rgba(0, 0, 0, 0.15);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+            text-align: left;
+        }
+
+        thead {
+            position: sticky;
+            top: 0;
+            background: var(--bg-sidebar);
+            z-index: 10;
+        }
+
+        th {
+            padding: 1rem 1.25rem;
+            color: var(--text-primary);
+            font-weight: 700;
+            border-bottom: 2px solid var(--border-color);
+            white-space: nowrap;
+            cursor: pointer;
+            user-select: none;
+            transition: var(--transition-smooth);
+        }
+        th:hover {
+            color: var(--accent-primary);
+            background: rgba(255, 255, 255, 0.02);
+        }
+        th .sort-icon {
+            display: inline-flex;
+            margin-left: 0.25rem;
+            font-size: 0.75rem;
+            vertical-align: middle;
+            color: var(--text-muted);
+        }
+        th.sorted-asc .sort-icon {
+            color: var(--accent-primary);
+        }
+        th.sorted-desc .sort-icon {
+            color: var(--accent-primary);
+        }
+
+        td {
+            padding: 0.875rem 1.25rem;
+            color: var(--text-secondary);
+            border-bottom: 1px solid var(--border-color);
+            white-space: nowrap;
+        }
+
+        tr:nth-child(even) {
+            background: rgba(255, 255, 255, 0.01);
+        }
+        tr:hover {
+            background: rgba(255, 255, 255, 0.03);
+            cursor: default;
+        }
+        tr.filtered-out {
+            display: none;
+        }
+
+        /* LOADING SPINNER Overlay */
+        #loader-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(9, 13, 22, 0.85);
+            z-index: 9999;
+            backdrop-filter: blur(8px);
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 4px solid var(--border-color);
+            border-top-color: var(--accent-primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .loader-text {
+            font-size: 1.125rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        /* RESPONSIVE LAYOUT */
+        @media (max-width: 1024px) {
+            #dashboard-view {
+                flex-direction: column;
+            }
+            .sidebar {
+                width: 100%;
+                height: auto;
+                position: relative;
+                border-right: none;
+                border-bottom: 1px solid var(--border-color);
+            }
+            .main-panel {
+                height: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- LOADING OVERLAY -->
+    <div id="loader-overlay">
+        <div class="spinner"></div>
+        <div class="loader-text" id="loader-message">Processing Excel Data...</div>
+    </div>
+
+    <!-- UPLOAD VIEW -->
+    <div id="upload-screen" class="animate-fade-in">
+        <div class="logo-container">
+            <i data-lucide="bar-chart-3" class="logo-icon" style="width: 42px; height: 42px;"></i>
+            <span class="logo-text">DataLens</span>
+        </div>
+        
+        <div class="upload-card">
+            <div class="drop-zone" id="drop-zone">
+                <div class="drop-icon-wrapper">
+                    <i data-lucide="file-spreadsheet" style="width: 40px; height: 40px;"></i>
+                </div>
+                <div class="drop-title">Drag & drop your Excel file here</div>
+                <div class="drop-subtitle">Supports standard .xlsx files</div>
+                <button class="browse-btn">
+                    <i data-lucide="search" style="width: 16px; height: 16px;"></i> Browse Files
+                </button>
+                <input type="file" id="excel-file" class="file-input" accept=".xlsx" />
+            </div>
+        </div>
+    </div>
+
+    <!-- DASHBOARD VIEW -->
+    <div id="dashboard-view" class="animate-fade-in">
+        
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <i data-lucide="bar-chart-3" class="logo-icon" style="width: 28px; height: 28px;"></i>
+                <span class="logo-text">DataLens</span>
+            </div>
+
+            <div class="sidebar-content">
+                <!-- File Info Card -->
+                <div class="sidebar-card">
+                    <div class="sidebar-card-title">Active Workbook</div>
+                    <div class="meta-item">
+                        <span class="meta-label">Filename:</span>
+                        <span class="meta-value" id="side-filename" title="">-</span>
+                    </div>
+                    <div class="meta-item" style="align-items: center; margin-bottom: 0.5rem;">
+                        <span class="meta-label">Active Sheet:</span>
+                        <select id="select-sheet" class="config-select" style="width: 140px; padding: 0.25rem 0.5rem; font-size: 0.75rem; border-color: var(--border-color); height: auto;" onchange="handleSheetChange()"></select>
+                    </div>
+                    <div class="meta-item">
+                        <span class="meta-label">Total Records:</span>
+                        <span class="meta-value" id="side-records">-</span>
+                    </div>
+                </div>
+
+                <!-- Dashboard settings override -->
+                <div class="sidebar-card">
+                    <div class="sidebar-card-title">Dashboard Settings</div>
+                    
+                    <div class="config-group">
+                        <label class="config-label" for="select-categorical">Categorical Dimension (X-Axis)</label>
+                        <select id="select-categorical" class="config-select"></select>
+                    </div>
+
+                    <div class="config-group">
+                        <label class="config-label">Numeric Metrics (Y-Axes / Stack)</label>
+                        <div class="checklist-container" id="checklist-numeric">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+
+                    <button class="apply-btn" onclick="applySidebarSettings()">
+                        <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i> Update Analytics
+                    </button>
+                </div>
+
+                <!-- Visible Charts Card -->
+                <div class="sidebar-card">
+                    <div class="sidebar-card-title">Visible Visualizations</div>
+                    <div class="checklist-container" id="checklist-charts" style="max-height: 180px;">
+                        <label class="checklist-item">
+                            <input type="checkbox" value="card-clustered" checked onchange="toggleChartVisibility('card-clustered', this)" />
+                            Component Averages
+                        </label>
+                        <label class="checklist-item">
+                            <input type="checkbox" value="card-histogram" checked onchange="toggleChartVisibility('card-histogram', this)" />
+                            Histogram
+                        </label>
+                        <label class="checklist-item">
+                            <input type="checkbox" value="card-stacked" checked onchange="toggleChartVisibility('card-stacked', this)" />
+                            Stacked Column
+                        </label>
+                        <label class="checklist-item">
+                            <input type="checkbox" value="card-horizontal" checked onchange="toggleChartVisibility('card-horizontal', this)" />
+                            Horizontal Bar
+                        </label>
+                        <label class="checklist-item">
+                            <input type="checkbox" value="card-radar" checked onchange="toggleChartVisibility('card-radar', this)" />
+                            Radar Profile
+                        </label>
+                        <label class="checklist-item">
+                            <input type="checkbox" value="card-donut" checked onchange="toggleChartVisibility('card-donut', this)" />
+                            Donut Chart
+                        </label>
+                        <label class="checklist-item">
+                            <input type="checkbox" value="card-line" checked onchange="toggleChartVisibility('card-line', this)" />
+                            Line Trend
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Upload new workbook reset -->
+            <div class="sidebar-footer">
+                <button class="reset-btn" onclick="resetToUploadScreen()">
+                    <i data-lucide="upload" style="width: 16px; height: 16px;"></i> Upload New File
+                </button>
+            </div>
+        </aside>
+
+        <!-- MAIN PANEL -->
+        <main class="main-panel">
+            
+            <!-- PANEL HEADER -->
+            <div class="panel-header">
+                <div class="panel-title-area">
+                    <h1 id="dashboard-heading">Spreadsheet Analytics</h1>
+                    <p id="dashboard-subheading">Auto-generated data insights and visualizations</p>
+                </div>
+                <div class="header-actions">
+                    <button class="header-reset-btn" onclick="resetToUploadScreen()">
+                        <i data-lucide="upload" style="width: 16px; height: 16px;"></i> Upload New File
+                    </button>
+                </div>
+            </div>
+
+            <!-- KPI METRICS ROW -->
+            <section class="kpi-row" id="kpi-row">
+                <!-- Card 1: Total Students -->
+                <div class="kpi-card">
+                    <div class="kpi-header">
+                        <span class="kpi-title">Total Students</span>
+                        <div class="kpi-icon-wrapper">
+                            <i data-lucide="users" style="width: 18px; height: 18px;"></i>
+                        </div>
+                    </div>
+                    <div class="kpi-value" id="kpi-total-rows">0</div>
+                    <div class="kpi-desc">Total enrolled students</div>
+                </div>
+
+                <!-- Card 2: Average Score -->
+                <div class="kpi-card">
+                    <div class="kpi-header">
+                        <span class="kpi-title" id="kpi-avg-title">Average Score</span>
+                        <div class="kpi-icon-wrapper">
+                            <i data-lucide="graduation-cap" style="width: 18px; height: 18px;"></i>
+                        </div>
+                    </div>
+                    <div class="kpi-value" id="kpi-avg-value">0.00</div>
+                    <div class="kpi-desc" id="kpi-avg-desc">Average student score</div>
+                </div>
+
+                <!-- Card 3: Top Score -->
+                <div class="kpi-card">
+                    <div class="kpi-header">
+                        <span class="kpi-title">Top Score</span>
+                        <div class="kpi-icon-wrapper">
+                            <i data-lucide="trophy" style="width: 18px; height: 18px;"></i>
+                        </div>
+                    </div>
+                    <div class="kpi-value" id="kpi-max-value">0.00</div>
+                    <div class="kpi-desc">Highest score achieved</div>
+                </div>
+
+                <!-- Card 4: Pass Rate -->
+                <div class="kpi-card">
+                    <div class="kpi-header">
+                        <span class="kpi-title">Pass Rate</span>
+                        <div class="kpi-icon-wrapper">
+                            <i data-lucide="award" style="width: 18px; height: 18px;"></i>
+                        </div>
+                    </div>
+                    <div class="kpi-value" id="kpi-pass-rate">0%</div>
+                    <div class="kpi-desc">Students with average > 50%</div>
+                    <div class="kpi-progress-bar">
+                        <div class="kpi-progress-fill" id="kpi-pass-rate-fill"></div>
+                    </div>
+                </div>
+
+                <!-- Card 5: Active Students -->
+                <div class="kpi-card">
+                    <div class="kpi-header">
+                        <span class="kpi-title">Active Students</span>
+                        <div class="kpi-icon-wrapper">
+                            <i data-lucide="user-check" style="width: 18px; height: 18px;"></i>
+                        </div>
+                    </div>
+                    <div class="kpi-value" id="kpi-active-count">0</div>
+                    <div class="kpi-desc">Currently active records</div>
+                </div>
+            </section>
+
+            <!-- CHARTS GRID -->
+            <section class="chart-grid">
+                <!-- Section 2: Clustered Column Chart (Component Averages) -->
+                <div class="chart-card" id="card-clustered">
+                    <div class="chart-card-header">
+                        <div class="chart-title-area">
+                            <h3>Average Score per Component</h3>
+                            <p>Mean value across all records</p>
+                        </div>
+                        <button class="download-btn" onclick="downloadChart('clusteredChart', 'Average Score per Component')">
+                            <i data-lucide="download" style="width: 12px; height: 12px;"></i> JPG
+                        </button>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="clusteredChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Section 3: Histogram -->
+                <div class="chart-card" id="card-histogram">
+                    <div class="chart-card-header">
+                        <div class="chart-title-area">
+                            <h3>Score Distribution Histogram</h3>
+                            <p>Counts in 5 automatically divided ranges of first metric</p>
+                        </div>
+                        <button class="download-btn" onclick="downloadChart('histogramChart', 'Histogram')">
+                            <i data-lucide="download" style="width: 12px; height: 12px;"></i> JPG
+                        </button>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="histogramChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Section 4: Stacked Column Chart -->
+                <div class="chart-card" id="card-stacked">
+                    <div class="chart-card-header">
+                        <div class="chart-title-area">
+                            <h3>Average Score per Component (Stacked View)</h3>
+                            <p>Mean value across all records</p>
+                        </div>
+                        <button class="download-btn" onclick="downloadChart('stackedChart', 'Average Score per Component Stacked')">
+                            <i data-lucide="download" style="width: 12px; height: 12px;"></i> JPG
+                        </button>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="stackedChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Section 5: Horizontal Bar Chart -->
+                <div class="chart-card" id="card-horizontal">
+                    <div class="chart-card-header">
+                        <div class="chart-title-area">
+                            <h3>Top 10 Performers</h3>
+                            <p>Ranked in descending order by sum of metrics</p>
+                        </div>
+                        <button class="download-btn" onclick="downloadChart('horizontalChart', 'Top 10 Performers')">
+                            <i data-lucide="download" style="width: 12px; height: 12px;"></i> JPG
+                        </button>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="horizontalChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Section 6: Radar Chart -->
+                <div class="chart-card" id="card-radar">
+                    <div class="chart-card-header">
+                        <div class="chart-title-area">
+                            <h3>Performance Radar Profile</h3>
+                            <p>Overall column averages comparison across all metrics</p>
+                        </div>
+                        <button class="download-btn" onclick="downloadChart('radarChart', 'Radar Performance Profile')">
+                            <i data-lucide="download" style="width: 12px; height: 12px;"></i> JPG
+                        </button>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="radarChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Section 7: Donut Chart -->
+                <div class="chart-card" id="card-donut">
+                    <div class="chart-card-header">
+                        <div class="chart-title-area">
+                            <h3>Pass vs Fail Split</h3>
+                            <p>Percentage of rows passing row-level average > 50% max</p>
+                        </div>
+                        <button class="download-btn" onclick="downloadChart('donutChart', 'Pass Fail Donut')">
+                            <i data-lucide="download" style="width: 12px; height: 12px;"></i> JPG
+                        </button>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="donutChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Section 8: Line Chart -->
+                <div class="chart-card" id="card-line" style="grid-column: span 2;">
+                    <div class="chart-card-header">
+                        <div class="chart-title-area">
+                            <h3>Metrics Trend Analysis</h3>
+                            <p>Overall metric averages with smooth markers (using sheet headers)</p>
+                        </div>
+                        <button class="download-btn" onclick="downloadChart('lineChart', 'Metrics Trend Line')">
+                            <i data-lucide="download" style="width: 12px; height: 12px;"></i> JPG
+                        </button>
+                    </div>
+                    <div class="chart-container" style="min-height: 380px;">
+                        <canvas id="lineChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- RAW DATA TABLE SECTION -->
+            <section class="table-card">
+                <div class="table-card-header">
+                    <div class="table-title-area">
+                        <h3>Raw Data View</h3>
+                        <p id="table-record-count">Showing 0 rows</p>
+                    </div>
+                    <div class="table-actions">
+                        <div class="search-wrapper">
+                            <i data-lucide="search" class="search-icon" style="width: 16px; height: 16px;"></i>
+                            <input type="text" id="table-search-input" class="table-search" placeholder="Search records..." oninput="handleTableSearch()" />
+                        </div>
+                        <button class="export-csv-btn" onclick="exportTableToCSV()">
+                            <i data-lucide="download-cloud" style="width: 14px; height: 14px;"></i> Export CSV
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <table id="raw-data-table">
+                        <thead>
+                            <tr id="table-header-row">
+                                <!-- Dynamic headers -->
+                            </tr>
+                        </thead>
+                        <tbody id="table-body">
+                            <!-- Dynamic rows -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+        // Global variables
+        let activeWorkbook = null;    // SheetJS workbook object
+        let columnHeaders = [];       // All unique headers in order
+        let parsedDataRows = [];      // Rows cleaned and converted
+        let categoricalColumns = [];  // Column headers identified as text/categorical
+        let numericColumns = [];      // Column headers identified as numeric
+
+        // Active selection
+        let activeCategoricalCol = '';
+        let activeNumericCols = [];
+        let activeFilename = '';
+        let activeSheetname = '';
+        let activeFileSizeStr = '';
+
+        // Chart.js instances registry
+        const chartInstances = {
+            clusteredChart: null,
+            histogramChart: null,
+            stackedChart: null,
+            horizontalChart: null,
+            radarChart: null,
+            donutChart: null,
+            lineChart: null
+        };
+
+        // Table sorting states
+        let tableSortCol = '';
+        let tableSortAsc = true;
+
+        // Initialize Lucide Icons on load
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            setupDragAndDrop();
+        });
+
+        // Config Chart.js default fonts and themes for professional dark look
+        Chart.defaults.color = '#94a3b8';          // Slate-400 text
+        Chart.defaults.borderColor = '#1e293b';    // Slate-800 borders
+        Chart.defaults.font.family = "'Plus Jakarta Sans', sans-serif";
+        Chart.defaults.font.size = 11;
+        Chart.defaults.plugins.tooltip.backgroundColor = '#131c31';
+        Chart.defaults.plugins.tooltip.titleFont = { weight: 'bold', family: "'Plus Jakarta Sans', sans-serif" };
+        Chart.defaults.plugins.tooltip.bodyFont = { family: "'Plus Jakarta Sans', sans-serif" };
+        Chart.defaults.plugins.tooltip.borderColor = '#1f2d4d';
+        Chart.defaults.plugins.tooltip.borderWidth = 1;
+
+        const chartColors = [
+            '#00b4d8', // Cyan
+            '#10b981', // Emerald Green
+            '#f59e0b', // Amber Orange
+            '#ec4899', // Pink
+            '#8b5cf6', // Purple
+            '#f43f5e', // Rose Red
+            '#14b8a6', // Teal
+            '#84cc16', // Lime
+            '#3b82f6', // Bright Blue
+            '#eab308'  // Golden Yellow
+        ];
+
+        // 1. DRAG AND DROP SETUP
+        function setupDragAndDrop() {
+            const dropZone = document.getElementById('drop-zone');
+            const fileInput = document.getElementById('excel-file');
+
+            // Click action (only triggers if click is not directly on the input to avoid loop)
+            dropZone.addEventListener('click', (e) => {
+                if (e.target !== fileInput) {
+                    fileInput.click();
+                }
+            });
+
+            fileInput.addEventListener('click', (e) => {
+                e.stopPropagation();
+            });
+
+            fileInput.addEventListener('change', (e) => {
+                handleFileSelect(e.target.files[0]);
+            });
+
+            // Drag and drop actions
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropZone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropZone.classList.add('dragover');
+                }, false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropZone.classList.remove('dragover');
+                }, false);
+            });
+
+            dropZone.addEventListener('drop', (e) => {
+                const dt = e.dataTransfer;
+                const file = dt.files[0];
+                handleFileSelect(file);
+            }, false);
+        }
+
+        function handleFileSelect(file) {
+            if (!file) return;
+
+            // Verify file extension
+            const ext = file.name.split('.').pop().toLowerCase();
+            if (ext !== 'xlsx') {
+                alert('Please upload a valid Excel spreadsheet file (.xlsx)');
+                return;
+            }
+
+            // Store metadata
+            activeFilename = file.name;
+            activeFileSizeStr = formatBytes(file.size);
+
+            // Parse and analyze workbook immediately
+            analyzeExcelFile(file);
+        }
+
+        function clearFileSelection(e) {
+            if (e) {
+                e.stopPropagation();
+                e.preventDefault();
+            }
+            
+            document.getElementById('excel-file').value = '';
+            document.getElementById('drop-zone').style.display = 'block';
+
+            activeFilename = '';
+            activeFileSizeStr = '';
+        }
+
+        // Help format bytes
+        function formatBytes(bytes, decimals = 2) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const dm = decimals < 0 ? 0 : decimals;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+        }
+
+        // 2. PARSE EXCEL FILE (Auto-triggered)
+        function analyzeExcelFile(file) {
+            if (!file) return;
+
+            showLoader('Parsing Excel Workbook...');
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    
+                    if (workbook.SheetNames.length === 0) {
+                        throw new Error('This Excel file has no worksheets.');
+                    }
+                    
+                    // Save workbook globally
+                    activeWorkbook = workbook;
+                    
+                    // Populate Sheet Dropdown
+                    populateSheetDropdown(workbook.SheetNames, workbook.SheetNames[0]);
+                    
+                    // Load the first sheet
+                    activeSheetname = workbook.SheetNames[0];
+                    loadSheetData(activeSheetname);
+                    
+                } catch (error) {
+                    hideLoader();
+                    alert(`Error parsing Excel file: ${error.message}`);
+                    clearFileSelection();
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // POPULATE SHEET DROPDOWN IN SIDEBAR
+        function populateSheetDropdown(sheetNames, selectedSheet) {
+            const sheetSelect = document.getElementById('select-sheet');
+            sheetSelect.innerHTML = '';
+            sheetNames.forEach(name => {
+                const opt = document.createElement('option');
+                opt.value = name;
+                opt.innerText = name;
+                opt.selected = (name === selectedSheet);
+                sheetSelect.appendChild(opt);
+            });
+        }
+
+        // LOAD SHEET DATA FROM ACTIVE WORKBOOK
+        function loadSheetData(sheetName) {
+            try {
+                if (!activeWorkbook) return;
+                
+                showLoader(`Loading sheet "${sheetName}"...`);
+                
+                const worksheet = activeWorkbook.Sheets[sheetName];
+                if (!worksheet) {
+                    throw new Error(`Sheet "${sheetName}" not found in workbook.`);
+                }
+                
+                // Parse to raw rows
+                const rawRows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+                
+                if (rawRows.length === 0) {
+                    throw new Error('The selected sheet is empty.');
+                }
+
+                activeSheetname = sheetName;
+                parseWorkbookData(rawRows);
+                
+            } catch (err) {
+                alert(`Error loading worksheet: ${err.message}`);
+            } finally {
+                hideLoader();
+            }
+        }
+
+        // HANDLE ACTIVE SHEET DROP-DOWN SELECTION
+        function handleSheetChange() {
+            const selectSheet = document.getElementById('select-sheet');
+            const selectedSheet = selectSheet.value;
+            loadSheetData(selectedSheet);
+        }
+
+        // LOAD SAMPLE GRADE DATABASE WITH MULTIPLE SHEETS
+        function loadSampleData() {
+            showLoader('Loading Sample Multi-Sheet Database...');
+            activeFilename = 'student_performance.xlsx';
+            activeFileSizeStr = '12.5 KB';
+
+            // Sample raw sheets data (matching subject stats columns as well)
+            const sampleWorkbookSheets = {
+                'Student Performance': [
+                    ['Student Name', 'Subject', 'Math Score', 'Science Score', 'English Score', 'Attendance %', 'Status'],
+                    ['Emma Watson', 'Science', 85, 92, 88, 0.95, 'Active'],
+                    ['Liam Neeson', 'Arts', 78, 64, 82, 0.88, 'Active'],
+                    ['Olivia Wilde', 'Science', 92, 88, 95, 0.97, 'Active'],
+                    ['Noah Centineo', 'Commerce', 65, 58, 70, 0.81, 'Active'],
+                    ['Ava DuVernay', 'Arts', 88, 79, 90, 0.93, 'Active'],
+                    ['Oliver Stone', 'Commerce', 52, 45, 60, 0.75, 'Inactive'],
+                    ['Sophia Loren', 'Science', 95, 98, 92, 0.99, 'Active'],
+                    ['Jackson Pollock', 'Arts', 45, 50, 55, 0.68, 'Active'],
+                    ['Isabella Rossellini', 'Science', 81, 84, 86, 0.91, 'Active'],
+                    ['Lucas Hedges', 'Commerce', 72, 70, 75, 0.85, 'Active'],
+                    ['Mia Farrow', 'Arts', 90, 85, 93, 0.96, 'Active'],
+                    ['Ethan Hawke', 'Commerce', 58, 62, 65, 0.79, 'Active'],
+                    ['Amelia Earhart', 'Science', 89, 91, 87, 0.94, 'Active'],
+                    ['Alexander Hamilton', 'Commerce', 76, 73, 80, 0.89, 'Active'],
+                    ['Charlotte Bronte', 'Arts', 94, 89, 96, 0.98, 'Active']
+                ],
+                'Subject Statistics': [
+                    ['Subject', 'Average Score', 'Enrollment Count', 'Credits', 'Coordinator'],
+                    ['Science', 87.5, 45, 4, 'Dr. Sarah Connor'],
+                    ['Arts', 75.2, 38, 3, 'Prof. Charles Xavier'],
+                    ['Commerce', 65.8, 52, 3, 'Dean Bruce Wayne'],
+                    ['Humanities', 82.1, 29, 3, 'Dr. Indiana Jones'],
+                    ['Engineering', 90.4, 60, 4, 'Prof. Tony Stark']
+                ]
+            };
+
+            // Build mock SheetJS workbook
+            const mockWorkbook = {
+                SheetNames: ['Student Performance', 'Subject Statistics'],
+                Sheets: {
+                    'Student Performance': XLSX.utils.aoa_to_sheet(sampleWorkbookSheets['Student Performance']),
+                    'Subject Statistics': XLSX.utils.aoa_to_sheet(sampleWorkbookSheets['Subject Statistics'])
+                }
+            };
+
+            setTimeout(() => {
+                activeWorkbook = mockWorkbook;
+                populateSheetDropdown(mockWorkbook.SheetNames, 'Student Performance');
+                activeSheetname = 'Student Performance';
+                loadSheetData('Student Performance');
+            }, 600);
+        }
+
+        // Helper number parser
+        function parseNumeric(val) {
+            if (typeof val === 'number') return val;
+            if (val === undefined || val === null) return null;
+            const str = String(val).trim();
+            if (str === '') return null;
+            
+            // Clean up currency signs, percent signs, commas
+            const cleaned = str.replace(/[$,%]/g, '');
+            const parsed = Number(cleaned);
+            if (!isNaN(parsed)) {
+                return parsed;
+            }
+            return null;
+        }
+
+        // Mask privacy-sensitive candidate/student names (disabled to show actual names)
+        function maskValue(value, rowIndex, header) {
+            if (value === undefined || value === null) return "";
+            return String(value).trim();
+        }
+
+        // 3. ANALYZE AND DETECT TYPES
+        function parseWorkbookData(rawRows) {
+            try {
+                // Extract headers
+                const headers = rawRows[0].map(h => (h !== undefined && h !== null) ? String(h).trim() : "");
+                columnHeaders = headers.map((h, i) => h || `Column_${i + 1}`);
+
+                // Extract data rows
+                parsedDataRows = [];
+                for (let i = 1; i < rawRows.length; i++) {
+                    const row = rawRows[i];
+                    // Skip completely empty rows
+                    const isEmpty = row.every(cell => cell === null || cell === undefined || String(cell).trim() === "");
+                    if (!isEmpty) {
+                        const rowObj = {};
+                        columnHeaders.forEach((header, index) => {
+                            rowObj[header] = row[index];
+                        });
+                        parsedDataRows.push(rowObj);
+                    }
+                }
+
+                if (parsedDataRows.length === 0) {
+                    throw new Error('Excel workbook has headers but no data records.');
+                }
+
+                // Detect column types
+                categoricalColumns = [];
+                numericColumns = [];
+
+                columnHeaders.forEach(header => {
+                    let totalValids = 0;
+                    let numericValids = 0;
+
+                    parsedDataRows.forEach(row => {
+                        const val = row[header];
+                        if (val !== undefined && val !== null && String(val).trim() !== "") {
+                            totalValids++;
+                            if (parseNumeric(val) !== null) {
+                                numericValids++;
+                            }
+                        }
+                    });
+
+                    if (totalValids > 0 && (numericValids / totalValids >= 0.5)) {
+                        numericColumns.push(header);
+                    } else {
+                        // Classify as categorical
+                        categoricalColumns.push(header);
+                    }
+                });
+
+                // Fallbacks if no columns detected
+                if (numericColumns.length === 0) {
+                    const dummyCol = 'Record Counter';
+                    numericColumns.push(dummyCol);
+                    parsedDataRows.forEach(row => { row[dummyCol] = 1; });
+                    columnHeaders.push(dummyCol);
+                }
+
+                if (categoricalColumns.length === 0) {
+                    const dummyCol = 'Row ID';
+                    categoricalColumns.push(dummyCol);
+                    parsedDataRows.forEach((row, i) => { row[dummyCol] = `Row ${i + 1}`; });
+                    columnHeaders.push(dummyCol);
+                }
+
+                // Default Selections: Smartly find the major category
+                // We analyze the unique value count of each categorical column and select the one with
+                // the lowest number of unique values (excluding single-value columns if possible).
+                let bestCategoricalCol = categoricalColumns[0];
+                let minUniqueCount = Infinity;
+                categoricalColumns.forEach(col => {
+                    const uniqueVals = new Set(parsedDataRows.map(row => 
+                        row[col] !== undefined && row[col] !== null ? String(row[col]).trim() : ""
+                    ).filter(v => v !== ""));
+                    
+                    if (uniqueVals.size > 1 && uniqueVals.size < minUniqueCount) {
+                        minUniqueCount = uniqueVals.size;
+                        bestCategoricalCol = col;
+                    }
+                });
+
+                activeCategoricalCol = bestCategoricalCol;
+                activeNumericCols = [...numericColumns];
+
+                // Render components
+                populateSidebarControls();
+                generateDashboard();
+
+                // Switch UI screens
+                document.getElementById('upload-screen').style.display = 'none';
+                document.getElementById('dashboard-view').style.display = 'flex';
+                
+                // Re-render Lucide icons dynamically added in dashboard view
+                lucide.createIcons();
+
+            } catch (err) {
+                alert(`Error processing workbook columns: ${err.message}`);
+                clearFileSelection();
+            } finally {
+                hideLoader();
+            }
+        }
+
+        // 4. POPULATE SIDEBAR CONTROLS
+        function populateSidebarControls() {
+            // Fill sidebar details
+            document.getElementById('side-filename').innerText = activeFilename;
+            document.getElementById('side-filename').title = activeFilename;
+            document.getElementById('side-records').innerText = parsedDataRows.length.toLocaleString();
+
+            // Populate select dropdown
+            const catSelect = document.getElementById('select-categorical');
+            catSelect.innerHTML = '';
+            categoricalColumns.forEach(col => {
+                const opt = document.createElement('option');
+                opt.value = col;
+                opt.innerText = col;
+                opt.selected = (col === activeCategoricalCol);
+                catSelect.appendChild(opt);
+            });
+
+            // Populate checkboxes checklist
+            const checkList = document.getElementById('checklist-numeric');
+            checkList.innerHTML = '';
+            numericColumns.forEach(col => {
+                const label = document.createElement('label');
+                label.className = 'checklist-item';
+                
+                const cb = document.createElement('input');
+                cb.type = 'checkbox';
+                cb.value = col;
+                cb.checked = activeNumericCols.includes(col);
+                
+                label.appendChild(cb);
+                label.appendChild(document.createTextNode(` ${col}`));
+                
+                checkList.appendChild(label);
+            });
+        }
+
+        // Apply config updates from sidebar controls
+        function applySidebarSettings() {
+            const catSelect = document.getElementById('select-categorical');
+            activeCategoricalCol = catSelect.value;
+
+            const cbs = document.querySelectorAll('#checklist-numeric input[type="checkbox"]');
+            activeNumericCols = [];
+            cbs.forEach(cb => {
+                if (cb.checked) {
+                    activeNumericCols.push(cb.value);
+                }
+            });
+
+            if (activeNumericCols.length === 0) {
+                alert('Please select at least one numeric metric to generate charts.');
+                return;
+            }
+
+            showLoader('Updating Dashboard Visualizations...');
+            setTimeout(() => {
+                generateDashboard();
+                hideLoader();
+            }, 300);
+        }
+
+        // 5. GENERATE COMPLETE DASHBOARD
+        function generateDashboard() {
+            // Destruct old charts
+            destroyAllCharts();
+
+            // Set Title/Subheading
+            document.getElementById('dashboard-heading').innerText = `${activeFilename.replace(/\.xlsx$/i, '')} Analytics`;
+            document.getElementById('dashboard-subheading').innerText = `Sheet: ${activeSheetname} • Key category grouped by: ${activeCategoricalCol}`;
+
+            // Calculate KPIs
+            calculateKPIs();
+
+            // Draw Charts
+            renderClusteredChart();
+            renderHistogramChart();
+            renderStackedChart();
+            renderHorizontalChart();
+            renderRadarChart();
+            renderDonutChart();
+            renderLineChart();
+
+            // Build Raw Data Table
+            buildRawDataTable();
+        }
+
+        // Clean previous charts
+        function destroyAllCharts() {
+            Object.keys(chartInstances).forEach(key => {
+                if (chartInstances[key]) {
+                    chartInstances[key].destroy();
+                    chartInstances[key] = null;
+                }
+            });
+        }
+
+        // A. KPI CARDS CALCULATION
+        function calculateKPIs() {
+            const totalRows = parsedDataRows.length;
+            document.getElementById('kpi-total-rows').innerText = totalRows.toLocaleString();
+
+            const firstNumCol = activeNumericCols[0];
+            let firstColAvg = 0;
+            let globalMaxVal = 0;
+            
+            // Check average of first numeric column
+            let firstColSum = 0;
+            let firstColCount = 0;
+
+            parsedDataRows.forEach(row => {
+                // First numeric col avg accumulation
+                if (firstNumCol) {
+                    const fVal = parseNumeric(row[firstNumCol]);
+                    if (fVal !== null) {
+                        firstColSum += fVal;
+                        firstColCount++;
+                    }
+                }
+
+                // Global maximum value across active numeric columns
+                activeNumericCols.forEach(col => {
+                    const cVal = parseNumeric(row[col]);
+                    if (cVal !== null && cVal > globalMaxVal) {
+                        globalMaxVal = cVal;
+                    }
+                });
+            });
+
+            if (firstColCount > 0) {
+                firstColAvg = firstColSum / firstColCount;
+            }
+
+            // Set KPI 2 text description
+            document.getElementById('kpi-avg-title').innerText = 'Average Score';
+            document.getElementById('kpi-avg-value').innerText = formatKPIValue(firstColAvg);
+            document.getElementById('kpi-avg-desc').innerText = firstNumCol ? `Average of ${firstNumCol}` : 'Average student score';
+
+            // Set KPI 3: Max Numeric Value
+            document.getElementById('kpi-max-value').innerText = formatKPIValue(globalMaxVal);
+
+            // Set KPI 4: Pass Rate (% of rows where average of row's numeric columns > 50% of globalMaxVal)
+            let passCount = 0;
+            let numericRowsCount = 0;
+
+            parsedDataRows.forEach(row => {
+                let rowSum = 0;
+                let rowCount = 0;
+                activeNumericCols.forEach(col => {
+                    const cVal = parseNumeric(row[col]);
+                    if (cVal !== null) {
+                        rowSum += cVal;
+                        rowCount++;
+                    }
+                });
+
+                if (rowCount > 0) {
+                    numericRowsCount++;
+                    const rowAvg = rowSum / rowCount;
+                    if (rowAvg > 0.5 * globalMaxVal) {
+                        passCount++;
+                    }
+                }
+            });
+
+            const passRate = numericRowsCount > 0 ? (passCount / numericRowsCount) * 100 : 0;
+            document.getElementById('kpi-pass-rate').innerText = `${passRate.toFixed(1)}%`;
+            document.getElementById('kpi-pass-rate-fill').style.width = `${passRate}%`;
+
+            // Set KPI 5: Active Records Count
+            // Active is defined as records containing at least one populated cell
+            let activeCount = 0;
+            parsedDataRows.forEach(row => {
+                const hasValue = Object.values(row).some(v => v !== null && v !== undefined && String(v).trim() !== "");
+                if (hasValue) activeCount++;
+            });
+            document.getElementById('kpi-active-count').innerText = activeCount.toLocaleString();
+        }
+
+        function formatKPIValue(num) {
+            if (num === 0) return '0.00';
+            if (num > 1000000) {
+                return (num / 1000000).toFixed(2) + 'M';
+            } else if (num > 1000) {
+                return num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+            return num.toFixed(2);
+        }
+
+        // B. PLOT 1: CLUSTERED COLUMN CHART (Component Averages)
+        // Plot overall average score per numeric column component
+        function renderClusteredChart() {
+            const ctx = document.getElementById('clusteredChart').getContext('2d');
+            
+            // Calculate overall averages for active numeric columns
+            const averages = activeNumericCols.map(col => {
+                let sum = 0;
+                let count = 0;
+                parsedDataRows.forEach(row => {
+                    const val = parseNumeric(row[col]);
+                    if (val !== null) {
+                        sum += val;
+                        count++;
+                    }
+                });
+                return count > 0 ? (sum / count) : 0;
+            });
+
+            // Color code each column bar
+            const colors = activeNumericCols.map((_, idx) => chartColors[idx % chartColors.length]);
+
+            chartInstances.clusteredChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: activeNumericCols,
+                    datasets: [{
+                        data: averages,
+                        backgroundColor: colors,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false } // Remove legend
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: 'Overall Average Score', color: '#94a3b8' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // C. PLOT 2: HISTOGRAM
+        // Take first selected numeric column, divide to 5 automatic bins, plot row counts
+        function renderHistogramChart() {
+            const ctx = document.getElementById('histogramChart').getContext('2d');
+            const col = activeNumericCols[0];
+            if (!col) return;
+
+            // Extract numeric values
+            const values = parsedDataRows
+                .map(row => parseNumeric(row[col]))
+                .filter(val => val !== null)
+                .sort((a, b) => a - b);
+
+            if (values.length === 0) return;
+
+            const min = values[0];
+            const max = values[values.length - 1];
+            const range = max - min;
+            
+            // Handle edge case where min and max are equal
+            let binWidth = range / 5;
+            let bins = [];
+            let binLabels = [];
+
+            if (range === 0) {
+                binWidth = 1;
+                bins = [0, 0, 0, 0, 0];
+                binLabels = [`${min - 2}`, `${min - 1}`, `${min}`, `${min + 1}`, `${min + 2}`];
+                values.forEach(() => {
+                    bins[2]++; // Put all in the center bin
+                });
+            } else {
+                bins = [0, 0, 0, 0, 0];
+                for (let b = 0; b < 5; b++) {
+                    const bMin = min + b * binWidth;
+                    const bMax = min + (b + 1) * binWidth;
+                    
+                    // Create formatted labels
+                    if (b === 4) {
+                        binLabels.push(`[${bMin.toFixed(1)} - ${bMax.toFixed(1)}]`);
+                    } else {
+                        binLabels.push(`[${bMin.toFixed(1)} - ${bMax.toFixed(1)})`);
+                    }
+                }
+
+                // Place values in bins
+                values.forEach(val => {
+                    let binIdx = Math.floor((val - min) / binWidth);
+                    if (binIdx >= 5) binIdx = 4; // Max values boundary safety
+                    if (binIdx < 0) binIdx = 0;
+                    bins[binIdx]++;
+                });
+            }
+
+            chartInstances.histogramChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: binLabels,
+                    datasets: [{
+                        label: 'Record Frequency',
+                        data: bins,
+                        backgroundColor: '#10b981', // Emerald
+                        borderColor: '#059669',
+                        borderWidth: 1,
+                        barPercentage: 0.95, // Touch bars slightly for histogram feel
+                        categoryPercentage: 0.95,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: {
+                            title: { display: true, text: `Score Ranges (${col})`, color: '#94a3b8' }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            ticks: { precision: 0 },
+                            title: { display: true, text: 'Frequency Count', color: '#94a3b8' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // D. PLOT 3: STACKED COLUMN CHART
+        // Plot overall average score per numeric column component (matching Clustered chart rule)
+        function renderStackedChart() {
+            const ctx = document.getElementById('stackedChart').getContext('2d');
+            
+            // Calculate overall averages for active numeric columns
+            const averages = activeNumericCols.map(col => {
+                let sum = 0;
+                let count = 0;
+                parsedDataRows.forEach(row => {
+                    const val = parseNumeric(row[col]);
+                    if (val !== null) {
+                        sum += val;
+                        count++;
+                    }
+                });
+                return count > 0 ? (sum / count) : 0;
+            });
+
+            // Color code each column bar
+            const colors = activeNumericCols.map((_, idx) => chartColors[idx % chartColors.length]);
+
+            chartInstances.stackedChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: activeNumericCols,
+                    datasets: [{
+                        data: averages,
+                        backgroundColor: colors,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false } // Remove legend
+                    },
+                    scales: {
+                        x: { stacked: true },
+                        y: {
+                            stacked: true,
+                            beginAtZero: true,
+                            title: { display: true, text: 'Overall Average Score', color: '#94a3b8' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // E. PLOT 4: HORIZONTAL BAR CHART
+        // Top 10 rows ranked by sum of all selected numeric columns
+        function renderHorizontalChart() {
+            const ctx = document.getElementById('horizontalChart').getContext('2d');
+            
+            // Find text label identifier for rows
+            const nameCol = categoricalColumns[0] || columnHeaders[0];
+
+            // Map rows with index and calculate total sum
+            const rankedRows = parsedDataRows.map((row, idx) => {
+                let rowSum = 0;
+                activeNumericCols.forEach(col => {
+                    const cVal = parseNumeric(row[col]);
+                    if (cVal !== null) rowSum += cVal;
+                });
+                
+                const labelName = (row[nameCol] !== undefined && row[nameCol] !== null) ? String(row[nameCol]).trim() : `Row ${idx + 1}`;
+                return { label: labelName, score: rowSum };
+            });
+
+            // Sort descending and slice top 10
+            rankedRows.sort((a, b) => b.score - a.score);
+            const top10 = rankedRows.slice(0, 10);
+
+            // Reconstruct data for horizontal plot
+            const labels = top10.map(r => r.label);
+            const scores = top10.map(r => r.score);
+
+            chartInstances.horizontalChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Total Combined Metrics',
+                        data: scores,
+                        backgroundColor: 'rgba(56, 189, 248, 0.85)',
+                        borderColor: 'var(--accent-primary)',
+                        borderWidth: 1,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            title: { display: true, text: 'Cumulative Metrics Sum', color: '#94a3b8' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // F. PLOT 5: RADAR CHART
+        // Plot overall column averages comparison across numeric metrics
+        function renderRadarChart() {
+            const container = document.getElementById('radarChart').parentNode;
+            
+            // Re-create the canvas cleanly to reset Chart.js drawing
+            let canvas = document.getElementById('radarChart');
+            if (canvas) {
+                canvas.remove();
+            }
+            canvas = document.createElement('canvas');
+            canvas.id = 'radarChart';
+            container.appendChild(canvas);
+
+            if (activeNumericCols.length < 3) {
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = "14px 'Plus Jakarta Sans', sans-serif";
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText("Radar Profile requires 3+ numeric metrics.", canvas.width / 2 || 150, canvas.height / 2 || 150);
+                return;
+            }
+
+            const ctx = canvas.getContext('2d');
+            const colAverages = activeNumericCols.map(col => {
+                let colSum = 0;
+                let colCount = 0;
+                parsedDataRows.forEach(row => {
+                    const val = parseNumeric(row[col]);
+                    if (val !== null) {
+                        colSum += val;
+                        colCount++;
+                    }
+                });
+                return colCount > 0 ? (colSum / colCount) : 0;
+            });
+
+            chartInstances.radarChart = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: activeNumericCols,
+                    datasets: [{
+                        label: 'Overall Average Score',
+                        data: colAverages,
+                        fill: true,
+                        backgroundColor: 'rgba(0, 180, 216, 0.15)',
+                        borderColor: 'var(--accent-primary)',
+                        pointBackgroundColor: 'var(--accent-primary)',
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: 'var(--accent-primary)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom' }
+                    },
+                    scales: {
+                        r: {
+                            angleLines: { color: '#1f2d4d' },
+                            grid: { color: '#1f2d4d' },
+                            pointLabels: { color: '#94a3b8', font: { size: 10, weight: 'bold' } },
+                            ticks: { backdropColor: 'transparent', color: '#64748b' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Helper: Convert hex colors to rgba for chart opacity fills
+        function hexToRgba(hex, alpha) {
+            hex = hex.replace('#', '').trim();
+            const r = parseInt(hex.substring(0, 2), 16);
+            const g = parseInt(hex.substring(2, 4), 16);
+            const b = parseInt(hex.substring(4, 6), 16);
+            return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        }
+
+        // Toggle visibility of specific chart cards from the sidebar checkboxes
+        function toggleChartVisibility(cardId, checkbox) {
+            const card = document.getElementById(cardId);
+            if (!card) return;
+            if (checkbox.checked) {
+                card.style.display = 'flex';
+            } else {
+                card.style.display = 'none';
+            }
+        }
+
+        // G. PLOT 6: DONUT CHART
+        // Pass vs Fail split percentage labels
+        function renderDonutChart() {
+            const ctx = document.getElementById('donutChart').getContext('2d');
+            
+            // Calculate global max
+            let globalMaxVal = 0;
+            parsedDataRows.forEach(row => {
+                activeNumericCols.forEach(col => {
+                    const cVal = parseNumeric(row[col]);
+                    if (cVal !== null && cVal > globalMaxVal) {
+                        globalMaxVal = cVal;
+                    }
+                });
+            });
+
+            // Count Pass vs Fail
+            let passCount = 0;
+            let failCount = 0;
+
+            parsedDataRows.forEach(row => {
+                let rowSum = 0;
+                let rowCount = 0;
+                activeNumericCols.forEach(col => {
+                    const cVal = parseNumeric(row[col]);
+                    if (cVal !== null) {
+                        rowSum += cVal;
+                        rowCount++;
+                    }
+                });
+
+                if (rowCount > 0) {
+                    const rowAvg = rowSum / rowCount;
+                    if (rowAvg > 0.5 * globalMaxVal) {
+                        passCount++;
+                    } else {
+                        failCount++;
+                    }
+                } else {
+                    failCount++; // Non-numeric rows fall
+                }
+            });
+
+            const total = passCount + failCount;
+            const passPct = total > 0 ? ((passCount / total) * 100).toFixed(1) : 0;
+            const failPct = total > 0 ? ((failCount / total) * 100).toFixed(1) : 0;
+
+            chartInstances.donutChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: [`Pass (${passPct}%)`, `Fail (${failPct}%)`],
+                    datasets: [{
+                        data: [passCount, failCount],
+                        backgroundColor: ['#10b981', '#f43f5e'], // Green vs Rose
+                        borderColor: '#131c31',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom' }
+                    },
+                    cutout: '65%' // Donut thickness
+                }
+            });
+        }
+
+        // H. PLOT 7: LINE CHART
+        // X axis: headers. Y axis: average value per column
+        function renderLineChart() {
+            const ctx = document.getElementById('lineChart').getContext('2d');
+
+            const colAverages = activeNumericCols.map(col => {
+                let colSum = 0;
+                let colCount = 0;
+                parsedDataRows.forEach(row => {
+                    const val = parseNumeric(row[col]);
+                    if (val !== null) {
+                        colSum += val;
+                        colCount++;
+                    }
+                });
+                return colCount > 0 ? (colSum / colCount) : 0;
+            });
+
+            chartInstances.lineChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: activeNumericCols,
+                    datasets: [{
+                        label: 'Average Scores Trend',
+                        data: colAverages,
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        borderWidth: 3,
+                        tension: 0.4, // Smooth line
+                        pointRadius: 6,
+                        pointBackgroundColor: '#3b82f6',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        pointHoverRadius: 8,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: 'Averages', color: '#94a3b8' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Helper: Group rows by categorical column, then calc averages
+        function groupDataByCategorical(catCol, numCols) {
+            const groups = {};
+            parsedDataRows.forEach((row, idx) => {
+                let catVal = row[catCol] !== undefined && row[catCol] !== null ? String(row[catCol]).trim() : 'N/A';
+                
+                // Mask names if this is a sensitive candidate/student name column
+                catVal = maskValue(catVal, idx, catCol);
+
+                if (!groups[catVal]) {
+                    groups[catVal] = {};
+                    numCols.forEach(col => {
+                        groups[catVal][col] = { sum: 0, count: 0, avg: 0 };
+                    });
+                }
+
+                numCols.forEach(col => {
+                    const val = parseNumeric(row[col]);
+                    if (val !== null) {
+                        groups[catVal][col].sum += val;
+                        groups[catVal][col].count++;
+                    }
+                });
+            });
+
+            // Calculate averages
+            Object.keys(groups).forEach(catVal => {
+                numCols.forEach(col => {
+                    const cell = groups[catVal][col];
+                    cell.avg = cell.count > 0 ? (cell.sum / cell.count) : 0;
+                });
+            });
+
+            return groups;
+        }
+
+        // 6. SPREADSHEET TABLE IMPLEMENTATION
+        function buildRawDataTable() {
+            const headerRow = document.getElementById('table-header-row');
+            headerRow.innerHTML = '';
+
+            // Render columns
+            columnHeaders.forEach(col => {
+                const th = document.createElement('th');
+                th.innerHTML = `${col}<span class="sort-icon">⇅</span>`;
+                th.onclick = () => handleTableSort(col, th);
+                headerRow.appendChild(th);
+            });
+
+            // Render data rows
+            renderTableBody(parsedDataRows);
+        }
+
+        function renderTableBody(rows) {
+            const tbody = document.getElementById('table-body');
+            tbody.innerHTML = '';
+
+            rows.forEach(row => {
+                const originalIndex = parsedDataRows.indexOf(row);
+                const tr = document.createElement('tr');
+                columnHeaders.forEach(col => {
+                    const td = document.createElement('td');
+                    let val = row[col];
+                    // Mask value if header contains sensitive name tags
+                    val = maskValue(val, originalIndex, col);
+                    td.innerText = val;
+                    tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+            });
+
+            // Record count title update
+            document.getElementById('table-record-count').innerText = `Showing ${rows.length} records`;
+        }
+
+        // Table searching
+        function handleTableSearch() {
+            const query = document.getElementById('table-search-input').value.toLowerCase().trim();
+            const tableRows = document.querySelectorAll('#table-body tr');
+            
+            let matchCount = 0;
+            tableRows.forEach((row, idx) => {
+                const rowObj = parsedDataRows[idx];
+                const matches = Object.values(rowObj).some(val => 
+                    val !== null && val !== undefined && String(val).toLowerCase().includes(query)
+                );
+                
+                if (matches) {
+                    row.classList.remove('filtered-out');
+                    matchCount++;
+                } else {
+                    row.classList.add('filtered-out');
+                }
+            });
+
+            document.getElementById('table-record-count').innerText = `Showing ${matchCount} matches (of ${parsedDataRows.length})`;
+        }
+
+        // Table column sorting
+        function handleTableSort(colName, thElement) {
+            // Remove previous sorting classes
+            const headers = document.querySelectorAll('#table-header-row th');
+            headers.forEach(th => {
+                if (th !== thElement) {
+                    th.className = '';
+                    th.querySelector('.sort-icon').innerText = '⇅';
+                }
+            });
+
+            if (tableSortCol === colName) {
+                tableSortAsc = !tableSortAsc;
+            } else {
+                tableSortCol = colName;
+                tableSortAsc = true;
+            }
+
+            thElement.className = tableSortAsc ? 'sorted-asc' : 'sorted-desc';
+            thElement.querySelector('.sort-icon').innerText = tableSortAsc ? '▲' : '▼';
+
+            // Sort data array copy
+            const sorted = [...parsedDataRows].sort((a, b) => {
+                let aVal = a[colName];
+                let bVal = b[colName];
+
+                const aNum = parseNumeric(aVal);
+                const bNum = parseNumeric(bVal);
+
+                // Numeric comparisons
+                if (aNum !== null && bNum !== null) {
+                    return tableSortAsc ? aNum - bNum : bNum - aNum;
+                }
+
+                // String fallback
+                aVal = aVal !== undefined && aVal !== null ? String(aVal).toLowerCase() : '';
+                bVal = bVal !== undefined && bVal !== null ? String(bVal).toLowerCase() : '';
+
+                if (aVal < bVal) return tableSortAsc ? -1 : 1;
+                if (aVal > bVal) return tableSortAsc ? 1 : -1;
+                return 0;
+            });
+
+            renderTableBody(sorted);
+
+            // Re-apply current search query to sorted items
+            handleTableSearch();
+        }
+
+        // CSV Exporter
+        function exportTableToCSV() {
+            let csv = [];
+            
+            // Headers
+            csv.push(columnHeaders.map(h => `"${h.replace(/"/g, '""')}"`).join(','));
+            
+            // Values
+            parsedDataRows.forEach(row => {
+                const values = columnHeaders.map(col => {
+                    const val = row[col] !== undefined && row[col] !== null ? String(row[col]) : '';
+                    return `"${val.replace(/"/g, '""')}"`;
+                });
+                csv.push(values.join(','));
+            });
+
+            const csvContent = "data:text/csv;charset=utf-8," + csv.join("\n");
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `${activeFilename.replace(/\.xlsx$/i, '')}_raw_data.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // 7. DOWNLOAD CHART AS JPG
+        function downloadChart(chartId, chartTitle) {
+            const chart = chartInstances[chartId];
+            if (!chart) return;
+
+            const originalCanvas = chart.canvas;
+            
+            // Offscreen canvas logic to paint navy background before converting to JPEG
+            const downloadCanvas = document.createElement('canvas');
+            downloadCanvas.width = originalCanvas.width;
+            downloadCanvas.height = originalCanvas.height;
+            const ctx = downloadCanvas.getContext('2d');
+
+            // Draw card dark navy solid background (#131c31)
+            ctx.fillStyle = '#131c31';
+            ctx.fillRect(0, 0, downloadCanvas.width, downloadCanvas.height);
+
+            // Draw original chart over the background
+            ctx.drawImage(originalCanvas, 0, 0);
+
+            // Trigger download link
+            const url = downloadCanvas.toDataURL('image/jpeg', 0.95);
+            const link = document.createElement('a');
+            link.download = `${chartTitle.replace(/\s+/g, '_').toLowerCase()}.jpg`;
+            link.href = url;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // 8. RESET SCREEN FUNCTIONALITY
+        function resetToUploadScreen() {
+            // Confirm files reset
+            destroyAllCharts();
+
+            workbookData = null;
+            activeWorkbook = null;
+            columnHeaders = [];
+            parsedDataRows = [];
+            categoricalColumns = [];
+            numericColumns = [];
+            activeCategoricalCol = '';
+            activeNumericCols = [];
+
+            // Reset table
+            document.getElementById('table-header-row').innerHTML = '';
+            document.getElementById('table-body').innerHTML = '';
+            document.getElementById('table-search-input').value = '';
+
+            // Reset upload zone UI
+            clearFileSelection();
+
+            // Toggle screens back
+            document.getElementById('dashboard-view').style.display = 'none';
+            document.getElementById('upload-screen').style.display = 'flex';
+        }
+
+        // Spinner triggers
+        function showLoader(message) {
+            document.getElementById('loader-message').innerText = message;
+            document.getElementById('loader-overlay').style.display = 'flex';
+        }
+        function hideLoader() {
+            document.getElementById('loader-overlay').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
